@@ -28,9 +28,11 @@ class DatabaseManager:
         self.engine = create_engine(
             self.connection_url,
             echo=settings.echo,
-            pool_size=50,
-            max_overflow=100,
-            pool_timeout=15,
+            pool_size=settings.pool_size,
+            max_overflow=settings.max_overflow,
+            pool_timeout=settings.pool_timeout,
+            pool_pre_ping=settings.pool_pre_ping,
+            pool_recycle=settings.pool_recycle,
         )
 
     def validate_config(self):
