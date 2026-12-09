@@ -1,6 +1,6 @@
 [project]
 name = "position-writer"
-version = "0.1.10"
+version = "0.2.0"
 description = "A geospatial binary writer package"
 authors = [
     { name = "Vincent Bonillo", email = "contact@jllspear.com" }

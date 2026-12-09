@@ -6,3 +6,5 @@
 __pycache__
 
 payload
+# Certificats et clés privées (kit broker) : ne jamais committer
+certificats/

@@ -150,6 +150,33 @@ The main difference with using the app as standalone is these two properties:
 ```
 The ``BROKER__TOPICS`` becomes a simple list instead of a dictionary.
 
+## MQTT over TLS
+
+TLS is enabled with one environment variable, in library and standalone mode:
+
+```bash
+BROKER__TLS=true
+# Optional: when BROKER__PORT is not set, 8883 is used with TLS and 1883 without
+#BROKER__PORT=8883
+# CA that signed the broker certificate (system CAs if not set)
+BROKER__TLS_CA_CERT=/certs/ca.crt
+# Mutual TLS: client certificate + private key (to set together)
+BROKER__TLS_CLIENT_CERT=/certs/client/client_cert.crt
+BROKER__TLS_CLIENT_KEY=/certs/client/client_private.key
+# Optional: unique client id on the broker
+BROKER__CLIENT_ID=my-writer
+```
+
+- The broker certificate **and its hostname** are verified: `BROKER__URL` must be an address carried by the broker certificate.
+- `BROKER__USERNAME` / `BROKER__PASSWORD` are optional: leave them empty when the client certificate is the identity.
+- The certificate files are not part of the image: mount them as read-only volumes. It is the consuming project that owns the certificates and gives their paths through these variables. Never commit a private key.
+
+``test/docker-compose.yml`` runs the standalone writer against a local Mosquitto in mutual TLS (port 8883). It expects the broker kit in ``certificats/`` at the repository root (git-ignored): ``ca.crt``, ``client_certs/client_cert.crt``, ``client_certs/client_private.key``. The local broker has its own server certificate (``test/mqtt/certs``, local test CA) and uses the kit ``ca.crt`` to authenticate the client.
+
+```bash
+docker compose -f test/docker-compose.yml up -d --build
+```
+
 ## Build & Tag
 
 ```bash

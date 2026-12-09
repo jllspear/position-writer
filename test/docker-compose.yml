@@ -14,16 +14,32 @@ services:
     image: registry.optimaize.fr/eclipse-mosquitto:2.0.22
     restart: always
     ports:
-      - "1883:1883"
+      - "8883:8883"
     volumes:
       - ./mqtt/config:/mosquitto/config:Z
+      # Certificat serveur du broker de test (CA locale "Position Writer Local Test CA")
+      - ./mqtt/certs:/mosquitto/certs:ro,Z
+      # CA du kit : sert au broker à vérifier le certificat client (CN = identité MQTT)
+      - ../certificats/ca.crt:/mosquitto/client-ca/ca.crt:ro,Z
       - ./mqtt/data:/mosquitto/data:Z
       - ./mqtt/log:/mosquitto/log:Z
       - ./mqtt/passwd_file:/mosquitto/passwd_file:Z
 
   writer:
-    image: registry.optimaize.fr/jllspear/mqtt-writer:0.0.1
+    # Image construite depuis les sources du dépôt (standalone + TLS)
+    build:
+      context: ..
+    image: registry.optimaize.fr/jllspear/mqtt-writer:local
     restart: always
+    depends_on:
+      - postgis
+      - mosquitto
+    volumes:
+      # CA qui a signé le certificat du broker (ici la CA locale de test ;
+      # face au vrai bus, monter le ca.crt du kit à la place)
+      - ./mqtt/certs/server-ca.crt:/certs/ca.crt:ro,Z
+      # Certificat client + clé privée du kit
+      - ../certificats/client_certs:/certs/client:ro,Z
     environment:
       - DATABASE__PROVIDER=postgresql
       - DATABASE__DIALECT=psycopg
@@ -35,14 +51,19 @@ services:
       - DATABASE__CLIENT_NAME=writer-broker
       - DATABASE__ECHO=false
       - BROKER__URL=mosquitto
-      - BROKER__PORT=1883
-      - BROKER__USERNAME=writer
-      - BROKER__PASSWORD=writer_broker_pwd
+      # TLS mutuel : le certificat client est l'identité, pas d'utilisateur/mot de passe.
+      # BROKER__PORT omis : 8883 quand BROKER__TLS=true, 1883 sinon.
+      - BROKER__TLS=true
+      - BROKER__TLS_CA_CERT=/certs/ca.crt
+      - BROKER__TLS_CLIENT_CERT=/certs/client/client_cert.crt
+      - BROKER__TLS_CLIENT_KEY=/certs/client/client_private.key
+      - BROKER__CLIENT_ID=position-writer-test
       - BROKER__FIRST_RECONNECT_DELAY=1
       - BROKER__RECONNECT_RATE=2
       - BROKER__MAX_RECONNECT_COUNT=8
       - BROKER__MAX_RECONNECT_DELAY=180
       - BROKER__RECHECK_EQUIPMENT_INTERVAL=180
       - BROKER__VERBOSE=true
-      - BROKER__TOPICS=["topic_0", "topic_1"]
+      # Topics exacts (pas de joker) ; l'ACL du broker n'autorise que pandrone/#
+      - BROKER__TOPICS=["pandrone/state/optiMaize.test-001", "pandrone/info/optiMaize.test-001"]
       - STANDALONE=true
