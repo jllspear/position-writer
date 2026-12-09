@@ -42,6 +42,12 @@ class MqttClientManager:
             certfile=self.settings.tls_client_cert or None,
             keyfile=self.settings.tls_client_key or None,
         )
+        if self.settings.tls_insecure:
+            # Hostname check off, certificate chain still verified: test brokers only
+            print(
+                f"WARNING: BROKER__TLS_INSECURE is set, the hostname of {self.settings.url} is not verified"
+            )
+            self.client.tls_insecure_set(True)
 
     def on_connect(self, client, userdata, flags, reason_code, properties):
         if reason_code == 0:

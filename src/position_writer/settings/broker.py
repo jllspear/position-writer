@@ -33,6 +33,9 @@ class BrokerSettings(BaseModel):
     # Client certificate + private key for mutual TLS
     tls_client_cert: Optional[str] = None
     tls_client_key: Optional[str] = None
+    # Disables the hostname check of the broker certificate (paho tls_insecure_set).
+    # The certificate chain is still verified. Test brokers only.
+    tls_insecure: bool = False
 
     @model_validator(mode="after")
     def apply_tls_defaults(self):

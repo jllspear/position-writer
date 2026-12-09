@@ -165,9 +165,12 @@ BROKER__TLS_CLIENT_CERT=/certs/client/client_cert.crt
 BROKER__TLS_CLIENT_KEY=/certs/client/client_private.key
 # Optional: unique client id on the broker
 BROKER__CLIENT_ID=my-writer
+# Optional, test brokers only: skip the hostname check of the broker certificate
+#BROKER__TLS_INSECURE=true
 ```
 
 - The broker certificate **and its hostname** are verified: `BROKER__URL` must be an address carried by the broker certificate.
+- `BROKER__TLS_INSECURE=true` (default `false`) disables the hostname check only, through paho `tls_insecure_set`: the certificate must still be signed by the trusted CA, but any certificate of that CA is accepted whatever the address. It is meant for a test broker reached by an IP address its certificate does not carry. Do not use it in production.
 - `BROKER__USERNAME` / `BROKER__PASSWORD` are optional: leave them empty when the client certificate is the identity.
 - The certificate files are not part of the image: mount them as read-only volumes. It is the consuming project that owns the certificates and gives their paths through these variables. Never commit a private key.
 
