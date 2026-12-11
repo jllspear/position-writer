@@ -39,7 +39,7 @@ Flux d'un message :
 ```
 MqttClientManager (paho, thread loop_forever)
   └─ process_on_message → ThreadPoolExecutor(on_message_threads)
-       └─ MqttReader.on_message : decode UTF-8 → json.loads → parsers[topic].parse(payload)
+       └─ MqttReader.on_message : decode UTF-8 → json.loads → find_parser(topic).parse_message(topic, payload)
             └─ ParsedObjectBuffer.add(...)      (objet unique, ou list/tuple ; les None sont ignorés)
 BatchWriter (thread daemon) : toutes les commit_interval secondes
   └─ buffer.get_and_clear() → session.add_all() dans une seule transaction
@@ -50,6 +50,7 @@ Points non évidents :
 - **La configuration est chargée à l'import.** `settings/__init__.py` instancie `Settings()` au niveau module et `database/__init__.py` crée `db_manager` (et donc l'engine) à l'import. Importer le package sans `.env` / variables d'environnement valides échoue immédiatement.
 - **Variables d'environnement imbriquées** via `pydantic-settings` avec le délimiteur `__` (`DATABASE__HOST`, `BROKER__TOPICS`…). Voir `.env.template`.
 - **`BROKER__TOPICS` change de type selon le mode** : un dict JSON `{"topic": "NomClasseParser"}` en mode librairie (la classe est résolue par `getattr(parser_module, nom)`), une liste JSON `["topic_0", ...]` en standalone (un `GenericPayloadParser` par topic).
+- **Jokers MQTT dans `BROKER__TOPICS`** (depuis 0.2.2) : `MqttReader.find_parser` cherche d'abord le topic exact, puis le premier filtre configuré (`+`, `#`) qui correspond, via `topic_matches_sub` de paho ; sans correspondance, le message est journalisé et ignoré. Le reader appelle `parse_message(topic, payload)`, qui délègue par défaut à `parse(payload)` : un parser qui a besoin du topic réel la surcharge (`GenericPayloadParser` le fait pour stocker le topic du message et non le filtre). Deux filtres qui se recouvrent peuvent faire livrer le même message deux fois par le broker.
 - **`PositionWriter.add_ext_to_buffer()`** permet d'injecter des objets `SQLModel` dans le buffer depuis une autre source que MQTT ; ils sont commités par le même `BatchWriter`.
 - **Gestion d'erreurs** : le reader n'intercepte que `JSONDecodeError` et `pydantic.ValidationError` ; toute autre exception levée par un parser est perdue silencieusement dans le future de l'executor. En cas d'erreur DB, le `BatchWriter` journalise et **abandonne** le lot (pas de remise en buffer).
 - **Pool DB** : `pool_pre_ping` / `pool_recycle` sont activés par défaut (`settings/database.py`) pour éviter les connexions mortes après une longue inactivité du writer.

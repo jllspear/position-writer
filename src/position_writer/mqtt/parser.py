@@ -8,3 +8,6 @@ class MqttParser(Generic[T], ABC):
     @abstractmethod
     def parse(self, payload: Any) -> T:
         pass
+
+    def parse_message(self, topic: str, payload: Any) -> T:
+        return self.parse(payload)

@@ -1,5 +1,7 @@
 import json
 
+from paho.mqtt.client import topic_matches_sub
+
 from .message_buffer import ParsedObjectBuffer
 from .parser import MqttParser
 from pydantic import ValidationError
@@ -11,6 +13,21 @@ class MqttReader:
     def __init__(self, buffer: ParsedObjectBuffer, parsers: dict[str, MqttParser]):
         self.parsers = parsers
         self.buffer = buffer
+
+    def find_parser(self, topic: str) -> MqttParser | None:
+        """Parser registered for `topic`: an exact match first, otherwise the
+        first configured filter with wildcards (`+`, `#`) that matches it."""
+        parser = self.parsers.get(topic)
+        if parser is not None:
+            return parser
+        for topic_filter, parser in self.parsers.items():
+            try:
+                if topic_matches_sub(topic_filter, topic):
+                    return parser
+            except ValueError:
+                # Invalid filter or topic: it cannot match.
+                continue
+        return None
 
     def on_message(self, client, userdata, msg):
         try:
@@ -26,8 +43,11 @@ class MqttReader:
 
             if settings.broker.verbose:
                 print("Received payload {}".format(payload))
-            parser = self.parsers[topic]
-            parsed_element = parser.parse(payload)
+            parser = self.find_parser(topic)
+            if parser is None:
+                print(f"No parser found for topic {topic}")
+                return
+            parsed_element = parser.parse_message(topic, payload)
 
             if parsed_element:
                 if isinstance(parsed_element, (list, tuple)):

@@ -67,6 +67,19 @@ Linking MQTT topics and parsers with an environment variable :
 BROKER__TOPICS={"device_log":"DeviceLogParser","device_position":"DevicePositionParser"}
 ```
 
+A topic can be an MQTT filter with wildcards (`+` for one level, `#` for all
+remaining levels), since `0.2.2`:
+
+```bash
+BROKER__TOPICS={"devices/+/position":"DevicePositionParser","devices/logs/#":"DeviceLogParser"}
+```
+
+An exact topic takes precedence over a filter; when several filters match the
+same message, the first one in `BROKER__TOPICS` is used. A parser only receives
+the payload through `parse(payload)`. To also get the topic the message was
+published on, override `parse_message(topic, payload)`, which calls
+`parse(payload)` by default.
+
 ### Create alambic repo (Optional)
 
 - `alembic.versions` - database migration
@@ -149,6 +162,8 @@ The main difference with using the app as standalone is these two properties:
       - STANDALONE=true
 ```
 The ``BROKER__TOPICS`` becomes a simple list instead of a dictionary.
+Wildcards are accepted here too (`["devices/#"]`): the `topic` column then
+holds the topic each message was published on, not the filter.
 
 ## MQTT over TLS
 

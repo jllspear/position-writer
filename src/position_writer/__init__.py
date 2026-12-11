@@ -1,4 +1,3 @@
-from collections import defaultdict
 from types import ModuleType
 
 from sqlmodel import SQLModel
@@ -24,7 +23,7 @@ class PositionWriter:
         self.buffer = ParsedObjectBuffer[SQLModel]()
 
     def get_parser_from_config(self) -> dict[str, MqttParser]:
-        parsers = defaultdict(MqttParser)
+        parsers: dict[str, MqttParser] = {}
 
         if settings.standalone:
             for topic in settings.broker.topics:

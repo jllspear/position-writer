@@ -11,3 +11,6 @@ class GenericPayloadParser(MqttParser[GenericPayload]):
 
     def parse(self, payload: Any) -> GenericPayload:
         return GenericPayload(topic=self.topic, payload=payload)
+
+    def parse_message(self, topic: str, payload: Any) -> GenericPayload:
+        return GenericPayload(topic=topic, payload=payload)
